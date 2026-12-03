@@ -28,6 +28,26 @@ of approximately 200 lines of code.
 
 ---
 
+## Run your own Omega in Google Colab
+
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Erikiss/Omega/blob/927a376f2558e3b0d1c933a649f7f6b779a122c1/colab/Omega.ipynb)
+
+Open the notebook in a fresh hosted CPU runtime. In Colab's **Secrets** panel,
+add `ANTHROPIC_API_KEY` and enable notebook access, then choose **Runtime →
+Run all**. The notebook installs a pinned standalone Omega, downloads its local
+embedding model, and opens your chat in the last cell. Anthropic bills model
+calls separately, including calls made by Omega's autonomous loop.
+
+With Drive saving enabled, wait for the final cell to finish saving before
+disconnecting the runtime. Stopping the cell or reaching its 20-hour default
+time limit writes the agent's memory to **My Drive → Omega → Checkpoints**.
+A fresh runtime restores the latest completed checkpoint when you run the notebook
+again. An abrupt VM shutdown can lose changes since the last save.
+
+Colab Pro+ supports up to 24 hours of continuous execution when enough compute
+units are available. Longer projects can span multiple sessions.
+[Google Colab runtime limits](https://research.google.com/colaboratory/faq.html#idle-timeouts)
+
 ## Standalone installation
 
 ### System prerequisites
