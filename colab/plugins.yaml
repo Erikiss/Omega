@@ -1,0 +1,3 @@
+- name: omega_colab_chat
+  loader: python
+  location: "{REPO}/colab"
