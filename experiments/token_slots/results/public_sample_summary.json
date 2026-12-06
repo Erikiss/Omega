@@ -1,0 +1,80 @@
+{
+  "experiment": "omega-token-slot-structural-audit-v1",
+  "scan": {
+    "counts": {
+      "sessions": 2000,
+      "text_blocks": 346370,
+      "text_chars": 264009294,
+      "screened_chars": 250467781,
+      "code_fragments": 36372,
+      "blocks_parsed": 219,
+      "blocks_rejected": 1434,
+      "prefilter_passed": 1601,
+      "unique_code_hashes": 34012,
+      "auditable_cases": 27
+    },
+    "models": {
+      "claude-opus-4-7": 578,
+      "claude-opus-4-8": 581,
+      "claude-opus-4-6": 447,
+      "claude-sonnet-4-6": 282,
+      "claude-haiku-4-5": 46,
+      "claude-fable-5": 66
+    }
+  },
+  "runtime": {
+    "petta_commit": "7037f4c2ad378c52fc328004fe216d5118b674f0",
+    "rules_sha256": "121ddbbb982a7b1d8591e7b7bb7818fc1bffacc00036850ef0f964d5807b84af",
+    "native_execution_completed": true
+  },
+  "comparison": {
+    "comparable_cases": 27,
+    "partial_evidence_cases": 0,
+    "baseline_linked": 0,
+    "omega_linked": 0,
+    "both_linked": 0,
+    "baseline_incomplete": 2,
+    "discoverer_nominated_cases": 2,
+    "critic_missing_link_reasons": {
+      "no-connected-discovery": 25,
+      "missing-mutation-and-selection": 10
+    },
+    "only_baseline": 0,
+    "only_omega": 0,
+    "native_statuses": {
+      "unresolved": 27
+    }
+  },
+  "interpretation": {
+    "shared_ast_frontend": true,
+    "two_roles": "deterministic symbolic discoverer and critic",
+    "independent_llm_agents_run": false,
+    "causal_replay_run": false,
+    "gated_trace_text_in_summary": false,
+    "claim": "Linked search structure only; not proven token-slot steering or an internal circuit.",
+    "limits": [
+      "Bounded code windows and Python AST heuristics can miss programs.",
+      "This paired program audit is not an independent extractor or a replay of hidden reasoning.",
+      "No new holdout outcome claims are made; the earlier motif pipeline remains separate.",
+      "Explicit confound rejection is available in the rules and tested, but the current AST adapter does not infer confound facts automatically.",
+      "Dataset redaction and selection prevent interpreting absence as natural prevalence."
+    ]
+  },
+  "run": {
+    "mode": "local",
+    "limit": 0,
+    "budget_chars": 16384,
+    "elapsed_seconds": 25.43,
+    "source_revisions": [
+      "64625a28bf57a6ab0c93d3baee5e2fa5f0beab0a"
+    ],
+    "frontend_sha256": "d51848307b302cd834d7d4dedaaf7a584b26d239c0726bf59ed25b92f227cd1f",
+    "cached_files_match_release_manifest": true
+  },
+  "validation": {
+    "python_tests_passed": 26,
+    "native_proof_checks_passed": 17,
+    "omega_workflow_assertions_passed": 8,
+    "full_gated_run_completed": false
+  }
+}

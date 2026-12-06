@@ -1,0 +1,187 @@
+name: Token-slot comparison (native MeTTa)
+
+# Full run on this owner-controlled experiment branch; no dataset access on PR events.
+on:
+  push:
+    branches:
+      - codex/token-slot-omega-comparison
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Dataset scope (full requires approved HF_TOKEN)
+        required: true
+        default: full
+        type: choice
+        options:
+          - full
+          - sample
+      limit:
+        description: Maximum sessions to scan; 0 scans the entire selected release
+        required: true
+        default: '0'
+        type: string
+      budget:
+        description: Base budget (512–65536); code windows use min(60000, 2*budget)
+        required: true
+        default: '16384'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: token-slot-comparison-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    env:
+      PETTA_COMMIT: 7037f4c2ad378c52fc328004fe216d5118b674f0
+      SWIPL_VERSION: 10.0.2
+      SWIPL_SHA256: e42cc098f7b8a6051c4f79a99b55162d467098aba60f69649bdc7583f0734b57
+      PYTHONUNBUFFERED: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+
+    steps:
+      - name: Check out the selected Omega revision
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate scan parameters
+        env:
+          AUDIT_MODE: ${{ inputs.mode || 'full' }}
+          AUDIT_LIMIT: ${{ inputs.limit || '0' }}
+          AUDIT_BUDGET: ${{ inputs.budget || '16384' }}
+        run: |
+          python3 - <<'PY'
+          import os
+          mode = os.environ['AUDIT_MODE']
+          limit = int(os.environ['AUDIT_LIMIT'])
+          budget = int(os.environ['AUDIT_BUDGET'])
+          if mode not in {'sample', 'full'} or limit < 0 or not 512 <= budget <= 65536:
+              raise SystemExit('Invalid scope, limit or character budget.')
+          print(f'Scope: {mode}; session limit: {limit}; character budget: {budget}.')
+          PY
+
+      - name: Install native build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake pkg-config libgmp-dev libpcre2-dev zlib1g-dev \
+            uuid-dev python3-dev python3-venv curl ca-certificates git
+
+      - name: Build pinned SWI-Prolog with Janus and PCRE
+        run: |
+          archive="$RUNNER_TEMP/swipl-$SWIPL_VERSION.tar.gz"
+          curl --fail --location --silent --show-error --retry 3 --connect-timeout 30 --max-time 300 \
+            "https://www.swi-prolog.org/download/stable/src/swipl-$SWIPL_VERSION.tar.gz" \
+            --output "$archive"
+          printf '%s  %s\n' "$SWIPL_SHA256" "$archive" | sha256sum --check -
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+          cmake -S "$RUNNER_TEMP/swipl-$SWIPL_VERSION" -B "$RUNNER_TEMP/swipl-build" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/token-slot-swipl" \
+            -DINSTALL_DOCUMENTATION=OFF -DBUILD_TESTING=OFF \
+            '-DSWIPL_PACKAGE_LIST=clib;pcre;swipy' -DSWIPL_PACKAGES=ON \
+            -DPython_EXECUTABLE=/usr/bin/python3
+          cmake --build "$RUNNER_TEMP/swipl-build" --parallel 4
+          cmake --install "$RUNNER_TEMP/swipl-build"
+          echo "$RUNNER_TEMP/token-slot-swipl/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/token-slot-swipl/bin/swipl" --version
+          "$RUNNER_TEMP/token-slot-swipl/bin/swipl" -q \
+            -g 'use_module(library(janus)), use_module(library(pcre)), halt' -t 'halt(1)'
+
+      - name: Install pinned PeTTa and lightweight Python dependencies
+        run: |
+          petta_dir="$RUNNER_TEMP/token-slot-petta"
+          git init "$petta_dir"
+          git -C "$petta_dir" remote add origin https://github.com/trueagi-io/PeTTa.git
+          git -C "$petta_dir" fetch --depth 1 origin "$PETTA_COMMIT"
+          git -C "$petta_dir" checkout --detach FETCH_HEAD
+          test "$(git -C "$petta_dir" rev-parse HEAD)" = "$PETTA_COMMIT"
+          echo "PETTA_PATH=$petta_dir" >> "$GITHUB_ENV"
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/token-slot-venv"
+          "$RUNNER_TEMP/token-slot-venv/bin/python" -m pip install \
+            huggingface_hub==0.36.0 pyyaml==6.0.3
+          echo "$RUNNER_TEMP/token-slot-venv/bin" >> "$GITHUB_PATH"
+          echo "VIRTUAL_ENV=$RUNNER_TEMP/token-slot-venv" >> "$GITHUB_ENV"
+
+      - name: Validate the adapter on synthetic cases
+        run: |
+          python -m unittest discover -s experiments/token_slots/tests -p 'test_*.py' -v
+
+      - name: Validate actual MeTTa proofs on synthetic cases
+        run: |
+          log_file="$RUNNER_TEMP/token-slot-native-tests.log"
+          sh "$PETTA_PATH/run.sh" "$GITHUB_WORKSPACE/experiments/token_slots/tests/proof_cases.metta" \
+            > "$log_file" 2>&1
+          python - "$log_file" <<'PY'
+          import pathlib
+          import sys
+          text = pathlib.Path(sys.argv[1]).read_text(encoding='utf-8')
+          tests = pathlib.Path('experiments/token_slots/tests/proof_cases.metta').read_text(encoding='utf-8')
+          expected = tests.count('!(test ')
+          passed = text.count('✅')
+          if expected == 0 or passed != expected or '❌' in text or 'ERROR:' in text:
+              print(text)  # Synthetic fixtures only; no dataset is loaded in this step.
+              raise SystemExit(f'Native proof tests failed: {passed}/{expected} successful checks.')
+          print(f'Native PeTTa proof tests: {passed}/{expected} passed.')
+          PY
+
+      - name: Compare both policies on the same extracted fragments
+        env:
+          AUDIT_MODE: ${{ inputs.mode || 'full' }}
+          AUDIT_LIMIT: ${{ inputs.limit || '0' }}
+          AUDIT_BUDGET: ${{ inputs.budget || '16384' }}
+          # Credentials are available only in this step, never in the test jobs.
+          HF_TOKEN: ${{ inputs.mode != 'sample' && secrets.HF_TOKEN || '' }}
+        run: |
+          if [[ "$AUDIT_MODE" == full && -z "${HF_TOKEN:-}" ]]; then
+            echo '::error::Full mode requires the HF_TOKEN Actions secret of an account with approved dataset access.'
+            exit 1
+          fi
+          python -u experiments/token_slots/token_slot_audit.py \
+            --mode "$AUDIT_MODE" \
+            --cache "$RUNNER_TEMP/token-slot-hf-cache" \
+            --output "$RUNNER_TEMP/token-slot-output" \
+            --petta "$PETTA_PATH" \
+            --limit "$AUDIT_LIMIT" --budget "$AUDIT_BUDGET"
+
+      - name: Check that the publication artifact contains no case-level fields
+        run: |
+          python - "$RUNNER_TEMP/token-slot-output/comparison_summary.json" <<'PY'
+          import json
+          import pathlib
+          import sys
+          summary = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8'))
+          forbidden = {
+              'session_id', 'session_ids', 'case_id', 'case_ids', 'proof_id', 'proof_ids',
+              'source_text', 'candidate_text', 'excerpt', 'excerpts', 'snippet', 'snippets',
+              'case_index', 'facts', 'proofs',
+          }
+          def check(value):
+              if isinstance(value, dict):
+                  if forbidden.intersection(value):
+                      raise SystemExit('Refusing to publish case-level evidence in the aggregate artifact.')
+                  for item in value.values():
+                      check(item)
+              elif isinstance(value, list):
+                  for item in value:
+                      check(item)
+          check(summary)
+          print('Aggregate artifact passed the case-field check.')
+          PY
+
+      - name: Upload aggregate comparison only
+        uses: actions/upload-artifact@v4
+        with:
+          name: token-slot-comparison-${{ github.run_id }}
+          path: ${{ runner.temp }}/token-slot-output/comparison_summary.json
+          if-no-files-found: error
+          retention-days: 7

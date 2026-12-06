@@ -27,3 +27,8 @@ Autotests/logs/
 # logs
 logs/*.log
 logs/*.log.*
+
+# Private token-slot audit inputs, indices and native proof logs
+.token-slot-cache/
+.token-slot-runs/
+experiments/token_slots/runs/

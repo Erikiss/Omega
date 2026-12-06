@@ -30,6 +30,17 @@ of approximately 200 lines of code.
 
 ## Standalone installation
 
+### Token-slot search-program experiment in this fork
+
+This fork includes a [paired Python/MeTTa structural audit](docs/experiments/token-slot-comparison.md)
+of coding-agent transcripts. A native MeTTa Discoverer and Critic produce
+inspectable proof records from the same AST evidence used by the Python baseline.
+The comparison uses two deterministic roles; it does not launch two independent
+LLMs or claim that a structural match proves behavioral steering.
+
+The dedicated GitHub Actions workflow can read the full approved Trajector release
+using the repository's `HF_TOKEN` secret and publishes only aggregate results.
+
 ### System prerequisites
 
 Prerequisites: Git, Python 3.10 or later including dev headers, Pip and [venv](https://docs.python.org/3/library/venv.html) library, C compiler (for building [janus-swi](https://pypi.org/project/janus-swi/) library)
