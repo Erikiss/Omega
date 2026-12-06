@@ -18,6 +18,12 @@ def opaque(prefix, value):
 def dump(path, obj):
     Path(path).write_text(json.dumps(obj,ensure_ascii=False,indent=2),encoding="utf-8")
 
+def validate_session_count(mode, limit, observed):
+    expected={"full":20000,"sample":2000}.get(mode)
+    if expected is not None and not limit and observed!=expected:
+        raise RuntimeError(f"Unvollständiger Datensatzlauf: {observed} statt {expected} Sitzungen. Kein Vollergebnis ableiten.")
+    return expected
+
 def encode_evidence(case_id, evidence):
     """Existential joins need one representative per source/loop/kind, not a Cartesian product."""
     if not CASE_RE.fullmatch(case_id): raise ValueError("Invalid case ID")
@@ -186,7 +192,7 @@ def case_report(case_id):
 
 def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--mode",choices=["full","sample","local"],default="sample")
+    p.add_argument("--mode",choices=["full","sample","local"],default="full")
     p.add_argument("--data",nargs="*",default=[]);p.add_argument("--cache",default=".token-slot-cache")
     p.add_argument("--output",required=True);p.add_argument("--petta",required=True)
     p.add_argument("--limit",type=int,default=0);p.add_argument("--budget",type=int,default=16384)
@@ -210,6 +216,7 @@ def main(argv=None):
         if a.mode=="full" and not token:p.error("HF_TOKEN from the approved account is required for full mode")
         paths,sources=download(a.mode,Path(a.cache),token,FULL_REVISION,SAMPLE_REVISION)
     started=time.monotonic();cases,scan=extract_cases(paths,a.limit,a.budget)
+    expected_sessions=validate_session_count(a.mode,a.limit,scan["counts"].get("sessions",0))
     dump(out/"sources.json",sources)
     dump(out/"prepared_cases_private.json",cases)
     verdicts,runtime=run_native(cases,a.petta,out,a.native_timeout)
@@ -218,6 +225,8 @@ def main(argv=None):
     dump(out/"case_index.json",index)
     summary=summarize(cases,verdicts,scan,runtime)
     summary["run"]={"mode":a.mode,"limit":a.limit,"budget_chars":a.budget,"elapsed_seconds":round(time.monotonic()-started,2),
+        "expected_sessions":expected_sessions,
+        "complete_selected_release":bool(expected_sessions and not a.limit and scan["counts"]["sessions"]==expected_sessions),
         "source_revisions":sorted({s["revision"] for s in sources if "revision" in s}),
         "frontend_sha256":sha256_file(HERE/"search_program_detector.py")}
     dump(out/"comparison_summary.json",summary)

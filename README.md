@@ -38,8 +38,10 @@ inspectable proof records from the same AST evidence used by the Python baseline
 The comparison uses two deterministic roles; it does not launch two independent
 LLMs or claim that a structural match proves behavioral steering.
 
-The dedicated GitHub Actions workflow can read the full approved Trajector release
-using the repository's `HF_TOKEN` secret and publishes only aggregate results.
+[Open the one-cell Colab notebook](https://colab.research.google.com/github/Erikiss/Omega/blob/codex/token-slot-omega-comparison/notebooks/Omega_Token_Slots_Colab.ipynb)
+to scan all 20,000 sessions using `HF_TOKEN` from Colab Secrets. CPU is sufficient.
+The alternative GitHub Actions workflow needs its own repository `HF_TOKEN`
+secret and publishes only aggregate results; Colab Secrets are not shared with Actions.
 
 ### System prerequisites
 

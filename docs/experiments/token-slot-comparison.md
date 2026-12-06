@@ -45,11 +45,21 @@ Das Ergebnis pro Fall lautet:
 
 Einzelne Critic-Prüfungen unterscheiden zusätzlich fehlende Variation/Auswahl und `rejected` mit Gegenbelegen. Diese Kategorien sind Regelresultate, keine kalibrierten Wahrscheinlichkeiten. Auch ein `linked`-Fall beweist weder erfolgreiche Ausführung noch einen wirksamen Token-Slot oder einen internen Schaltkreismechanismus.
 
-## In GitHub Actions starten
+## Direkt in Colab starten
+
+[Omega_Token_Slots_Colab.ipynb in Colab öffnen](https://colab.research.google.com/github/Erikiss/Omega/blob/codex/token-slot-omega-comparison/notebooks/Omega_Token_Slots_Colab.ipynb).
+
+Das Notebook enthält eine ausführbare Zelle und verwendet das bereits in **Colab → Secrets** hinterlegte `HF_TOKEN`. Für dieses neue Notebook muss dessen **Notebook-Zugriff** aktiviert sein. Die Zelle lädt den Omega-Experiment-Branch, baut die native MeTTa-Laufzeit und untersucht mit **full / limit=0 alle 20.000 Sitzungen**. Eine CPU-Laufzeit genügt; eine kostenpflichtige LLM-API wird nicht verwendet.
+
+Bei verweigertem Secret-Zugriff stoppt die Zelle mit einer konkreten Meldung. Colab-Secrets werden nicht automatisch an GitHub Actions weitergegeben. Der Token wird ausschließlich im Notebook-Prozess gelesen und anschließend ausdrücklich an den Download-Prozess übergeben. Er gehört nicht in eine Codezelle oder eine Chatnachricht.
+
+Das Notebook zeigt die aggregierte Zusammenfassung an und stellt ein Ergebnisarchiv zum Herunterladen bereit. Standardmäßig enthält es auch strukturierte private Fall- und Herkunftsbelege und bleibt beim Nutzer; heruntergeladene Rohdatensätze werden nicht eingepackt. Für ein Archiv ausschließlich mit aggregierten Angaben lässt sich `INCLUDE_PRIVATE_EVIDENCE = False` setzen. Ein erfolgreicher unbegrenzter `full`-Lauf muss exakt 20.000 Sitzungen gezählt haben, sonst bricht der Runner ab.
+
+## Alternativ in GitHub Actions starten
 
 Der Workflow [`token-slot-comparison.yml`](../../.github/workflows/token-slot-comparison.yml) startet auf dem eigenen Experiment-Branch `codex/token-slot-omega-comparison` nach einem Push automatisch mit **full / limit=0**. So wird der ausdrücklich gewünschte vollständige Datensatz verarbeitet. Weitere Läufe lassen sich manuell starten, sobald GitHub den Workflow für manuelle Starts anbietet. Pull-Request-Ereignisse laden keine Datensätze und erhalten keine Dataset-Secrets.
 
-1. Im Repository unter **Settings → Secrets and variables → Actions** muss `HF_TOKEN` hinterlegt sein. Für `full` muss das zugehörige Hugging-Face-Konto Zugang zu `publicai-dev/Trajector-SWE-20K` haben. Die Existenz oder Gültigkeit eines Repository-Secrets wurde durch diese Implementierung nicht ausgelesen oder bestätigt.
+1. Im Repository unter **Settings → Secrets and variables → Actions** muss `HF_TOKEN` hinterlegt sein. Für `full` muss das zugehörige Hugging-Face-Konto Zugang zu `publicai-dev/Trajector-SWE-20K` haben. Ein Secret in Colab oder Codespaces genügt für Actions nicht. Ein reines Actions-Environment-Secret benötigt zusätzlich eine passende `environment`-Bindung im Job; der vorliegende Job verwendet Repository-Secrets.
 2. Den automatisch gestarteten Branch-Lauf unter **Actions → Token-slot comparison (native MeTTa)** verfolgen. Falls Actions in einem neuen Fork noch deaktiviert ist, muss der Repository-Inhaber es zuerst aktivieren. Für spätere manuelle Läufe **Run workflow** verwenden, sobald GitHub den Workflow dafür anbietet; ein Draft-PR allein ist kein manueller Start.
 3. `mode=full` lädt die **18.000 zugangsbeschränkten und 2.000 öffentlichen Sitzungen**. `mode=sample` lädt nur die öffentliche 2.000er-Stichprobe und benötigt im Workflow kein Secret.
 4. `limit=0` untersucht alle Sitzungen der ausgewählten Veröffentlichung. Ein positiver Wert begrenzt den Scan, nicht notwendigerweise den Download. Das Codefenster pro Textblock beträgt `min(60000, 2 × budget)` Zeichen: Beim Standard `budget=16384` sind das **32.768 Zeichen**. Bei längeren Blöcken werden Anfang und Ende untersucht; die Mitte bleibt ausgespart.
@@ -59,7 +69,7 @@ Vor dem Datenscan führt der Workflow synthetische Python-Tests und echte MeTTa-
 
 Der Token steht nur dem Scan-Schritt zur Verfügung. Bei fehlender Freigabe soll `full` fehlschlagen, statt auf die öffentliche Stichprobe auszuweichen. Native Belegausgaben, Rohdaten und Zugangsdaten gehören nicht in öffentliche Job-Logs.
 
-**Dieser Workflow ist eine ausführbare Startmöglichkeit, kein Nachweis eines bereits erfolgten GitHub-Vollruns.** Ein Ergebnis muss anhand des konkreten Actions-Laufs und seiner Zusammenfassung geprüft werden.
+**Ausführungsstand vom 7. Dezember 2026:** [Actions-Lauf 47716316403](https://github.com/Erikiss/Omega/actions/runs/47716316403) wurde mit `full / limit=0` gestartet. Native Installation, 26 Python-Tests und 17 MeTTa-Belegtests waren erfolgreich. Vor dem Download brach der Lauf ab, weil Actions keinen `HF_TOKEN` erhielt. Der Token liegt nach Angabe des Nutzers in Colab Secrets; seine HF-Freischaltung wurde bei diesem Abbruch noch gar nicht abgefragt. Für den vollständigen Datenlauf ist deshalb der Colab-Start oben vorgesehen. Es liegt noch kein abgeschlossenes 20.000er-Ergebnis vor.
 
 ## Bereits ausgeführter öffentlicher Pilot
 
@@ -72,7 +82,7 @@ Die öffentliche Stichprobe mit **2.000 Sitzungen** wurde lokal vollständig mit
 
 Die aggregierten Laufdaten stehen in [`public_sample_summary.json`](../../experiments/token_slots/results/public_sample_summary.json). Python-Tests einschließlich nativer Integration und die synthetischen MeTTa-Belegtests wurden ebenfalls ausgeführt. Die positiven synthetischen Fälle prüfen, dass die Regeln vollständige Ketten akzeptieren; der öffentliche Datensatzbefund blieb trotzdem unaufgelöst.
 
-Die Übereinstimmung bei diesen Fällen ist **kein Nachweis, dass im Datensatz keine Token-Slot-Suche stattfindet**. Beide Auswertungen teilen dieselben Extraktionsgrenzen. Der zugangsbeschränkte 18.000er-Teil wurde damit nicht untersucht, und es wurde kein GitHub-Actions-Vollrun gestartet.
+Die Übereinstimmung bei diesen Fällen ist **kein Nachweis, dass im Datensatz keine Token-Slot-Suche stattfindet**. Beide Auswertungen teilen dieselben Extraktionsgrenzen. Der zugangsbeschränkte 18.000er-Teil wurde damit noch nicht untersucht. Der gestartete Actions-Vollrun stoppte vor dem Datenzugriff wegen des dort nicht verfügbaren Tokens.
 
 ## Lokal ausführen
 
@@ -90,11 +100,11 @@ python -m unittest discover -s experiments/token_slots/tests -p 'test_*.py' -v
 sh "$PETTA_PATH/run.sh" experiments/token_slots/tests/proof_cases.metta
 
 python experiments/token_slots/token_slot_audit.py \
-  --mode sample --cache /PFAD/hf-cache --output /PFAD/audit-sample \
+  --mode full --cache /PFAD/hf-cache --output /PFAD/audit-full \
   --petta "$PETTA_PATH" --limit 0 --budget 16384
 ```
 
-Für den vollständigen Datensatz `HF_TOKEN` sicher als Umgebungsvariable bereitstellen und `--mode full` verwenden. Den Token nicht in Befehle, Quellcode, Screenshots oder Ergebnisdateien schreiben.
+Vor diesem Vollrun `HF_TOKEN` sicher als Umgebungsvariable bereitstellen. Den Token nicht in Befehle, Quellcode, Screenshots oder Ergebnisdateien schreiben. Nur für einen ausdrücklich gewünschten öffentlichen Testlauf `--mode sample` wählen.
 
 Vorhandene lokale Shards können ohne erneuten Download untersucht werden:
 

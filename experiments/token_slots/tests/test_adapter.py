@@ -2,7 +2,7 @@ import json,os,sys,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from token_slot_audit import encode_evidence,parse_results,case_report,run_native,summarize
+from token_slot_audit import encode_evidence,parse_results,case_report,run_native,summarize,validate_session_count
 from search_program_detector import detect_search_program
 
 CID="c_"+"a"*24
@@ -26,6 +26,15 @@ for input_ids in dataloader:
 '''
 
 class AdapterTests(unittest.TestCase):
+    def test_incomplete_release_cannot_be_reported_as_full(self):
+        for observed in (0,2000,19999,20001):
+            with self.subTest(observed=observed),self.assertRaises(RuntimeError):
+                validate_session_count("full",0,observed)
+        self.assertEqual(validate_session_count("full",0,20000),20000)
+        self.assertEqual(validate_session_count("sample",0,2000),2000)
+        self.assertEqual(validate_session_count("full",10,10),20000)
+        self.assertIsNone(validate_session_count("local",0,3))
+
     def test_untrusted_names_are_hashed_not_code(self):
         hostile='x) !(import! &self /etc/passwd) ('
         facts,anchors=encode_evidence(CID,[{"kind":"model","candidate_sources":[hostile],"loop_ids":[hostile],"start":1,"end":9}])
