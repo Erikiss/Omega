@@ -69,7 +69,7 @@ Vor dem Datenscan führt der Workflow synthetische Python-Tests und echte MeTTa-
 
 Der Token steht nur dem Scan-Schritt zur Verfügung. Bei fehlender Freigabe soll `full` fehlschlagen, statt auf die öffentliche Stichprobe auszuweichen. Native Belegausgaben, Rohdaten und Zugangsdaten gehören nicht in öffentliche Job-Logs.
 
-**Ausführungsstand vom 7. Dezember 2026:** [Actions-Lauf 47716316403](https://github.com/Erikiss/Omega/actions/runs/47716316403) wurde mit `full / limit=0` gestartet. Native Installation, 26 Python-Tests und 17 MeTTa-Belegtests waren erfolgreich. Vor dem Download brach der Lauf ab, weil Actions keinen `HF_TOKEN` erhielt. Der Token liegt nach Angabe des Nutzers in Colab Secrets; seine HF-Freischaltung wurde bei diesem Abbruch noch gar nicht abgefragt. Für den vollständigen Datenlauf ist deshalb der Colab-Start oben vorgesehen. Es liegt noch kein abgeschlossenes 20.000er-Ergebnis vor.
+**Ausführungsstand vom 7. Dezember 2026:** Nach dem Hinterlegen von `HF_TOKEN` als Repository-Secret wurde [Actions-Lauf 47716316403, Versuch 2](https://github.com/Erikiss/Omega/actions/runs/47716316403/attempts/2) mit `full / limit=0` erfolgreich abgeschlossen. **20.000 Sitzungen, 423 unterschiedliche prüfbare Codefälle, 0 vollständig verknüpfte Treffer in beiden Auswertungen**; der Discoverer nominierte 11 unaufgelöste Fälle. Native Installation, 26 Python-Tests und 17 MeTTa-Belegtests waren erfolgreich. [Vollständiger Ergebnisbericht](token-slot-full-run-2026-12-07.md) und [unveränderte Zusammenfassung](../../experiments/token_slots/results/full_20000_summary.json) sind gespeichert. Der Colab-Start bleibt für einen Lauf mit privatem Belegexport verfügbar.
 
 ## Bereits ausgeführter öffentlicher Pilot
 
@@ -82,7 +82,7 @@ Die öffentliche Stichprobe mit **2.000 Sitzungen** wurde lokal vollständig mit
 
 Die aggregierten Laufdaten stehen in [`public_sample_summary.json`](../../experiments/token_slots/results/public_sample_summary.json). Python-Tests einschließlich nativer Integration und die synthetischen MeTTa-Belegtests wurden ebenfalls ausgeführt. Die positiven synthetischen Fälle prüfen, dass die Regeln vollständige Ketten akzeptieren; der öffentliche Datensatzbefund blieb trotzdem unaufgelöst.
 
-Die Übereinstimmung bei diesen Fällen ist **kein Nachweis, dass im Datensatz keine Token-Slot-Suche stattfindet**. Beide Auswertungen teilen dieselben Extraktionsgrenzen. Der zugangsbeschränkte 18.000er-Teil wurde damit noch nicht untersucht. Der gestartete Actions-Vollrun stoppte vor dem Datenzugriff wegen des dort nicht verfügbaren Tokens.
+Die Übereinstimmung bei diesen Fällen ist **kein Nachweis, dass im Datensatz keine Token-Slot-Suche stattfindet**. Beide Auswertungen teilen dieselben Extraktionsgrenzen. Der Pilot allein enthält den zugangsbeschränkten 18.000er-Teil nicht; der inzwischen abgeschlossene Vollrun umfasst beide Teile und ist oben verlinkt.
 
 ## Lokal ausführen
 

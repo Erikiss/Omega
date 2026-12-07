@@ -43,6 +43,10 @@ to scan all 20,000 sessions using `HF_TOKEN` from Colab Secrets. CPU is sufficie
 The alternative GitHub Actions workflow needs its own repository `HF_TOKEN`
 secret and publishes only aggregate results; Colab Secrets are not shared with Actions.
 
+The [completed full-run report](docs/experiments/token-slot-full-run-2026-12-07.md)
+covers all 20,000 sessions: 423 auditable code cases, with no fully linked search
+structure confirmed by either policy under the documented extraction limits.
+
 ### System prerequisites
 
 Prerequisites: Git, Python 3.10 or later including dev headers, Pip and [venv](https://docs.python.org/3/library/venv.html) library, C compiler (for building [janus-swi](https://pypi.org/project/janus-swi/) library)
