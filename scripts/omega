@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 
+# Instance name: container "<name>", volumes "<name>-memory", "<name>-state" and "<name>-memory-transfer".
+# Default "omega". Run a second, separate agent (own bot token, own memory) with e.g. OMEGA_NAME=omega-club.
+OMEGA_NAME="${OMEGA_NAME:-omega}"
+
 bootstrap() {
 ensure_launcher_matches_image || return 1
 
@@ -361,16 +365,16 @@ cat <<EOF
 ============================================
 
 Stop Omega:
-  docker stop omega
+  docker stop ${OMEGA_NAME}
 
 Restart Omega:
-  docker start omega
+  docker start ${OMEGA_NAME}
 
 To switch to a different channel or token:
   Rerun this script
 
 Examine log file in case of problem:
-  docker logs -f omega
+  docker logs -f ${OMEGA_NAME}
 
 EOF
 
@@ -700,7 +704,7 @@ options() {
     commchannel=irc
     log_config_path=""
     embedding_override="${EMBEDDING_PROVIDER:-}"
-    memory_transfer_volume_name="omega-memory-transfer"
+    memory_transfer_volume_name="${OMEGA_NAME}-memory-transfer"
     memory_archive_arguments=()
     memory_import_file=""
     memory_import_mode="overwrite"
@@ -791,8 +795,8 @@ options() {
         echo "--memory-transfer-volume must be a Docker volume name, not a host path" >&2
         return 1
     fi
-    if [[ "${memory_transfer_volume_name}" == "omega-memory" ||
-          "${memory_transfer_volume_name}" == "omega-state" ||
+    if [[ "${memory_transfer_volume_name}" == "${OMEGA_NAME}-memory" ||
+          "${memory_transfer_volume_name}" == "${OMEGA_NAME}-state" ||
           "${memory_transfer_volume_name}" == "omegaclaw-memory" ]]; then
         echo "--memory-transfer-volume must not use a live memory volume: ${memory_transfer_volume_name}" >&2
         return 1
@@ -908,8 +912,8 @@ remove_partly_copied_memory() {
 migrate_omegaclaw_memory() {
     local old_container="omegaclaw"
     local old_volume="omegaclaw-memory"
-    local new_volume="omega-memory"
-    local new_container="omega"
+    local new_volume="${OMEGA_NAME}-memory"
+    local new_container="${OMEGA_NAME}"
     local migration_label="omega.memory-migration"
     local memory_path="/PeTTa/repos/Omega/memory"
     local marker=".migrated-to-omega"
@@ -919,6 +923,9 @@ migrate_omegaclaw_memory() {
     local new_state
     local leftovers
 
+    if [[ "${OMEGA_NAME}" != "omega" ]]; then
+        return 0
+    fi
     if ! docker volume inspect "${old_volume}" >/dev/null 2>&1; then
         return 0
     fi
@@ -1165,7 +1172,7 @@ path.unlink()
 ltm_precheck() {
     docker run --rm \
         --user 65534:65534 \
-        --volume omega-memory:/PeTTa/repos/Omega/memory \
+        --volume "${OMEGA_NAME}-memory":/PeTTa/repos/Omega/memory \
         --workdir /PeTTa \
         --env PYTHONPATH=/PeTTa/repos/Omega:/PeTTa/repos/Omega/src:/PeTTa/repos/petta_lib_chromadb \
         --entrypoint python3 "${image}" -c '
@@ -1188,7 +1195,7 @@ ensure_channel_secret() {
 start() {
     if [[ -z "${OMEGA_AUTH_SECRET}" ]]; then
         ensure_channel_secret || return 1
-        echo "To view the generated channel binding secret after startup, run: docker exec omega printenv OMEGA_AUTH_SECRET" >&2
+        echo "To view the generated channel binding secret after startup, run: docker exec ${OMEGA_NAME} printenv OMEGA_AUTH_SECRET" >&2
     fi
     container_log_config_path=""
     log_config_volume=()
@@ -1274,29 +1281,29 @@ if sys.argv[1]:
         fi
     fi
 
-    docker volume create --label org.singnet.omega.channel-state=1 omega-state >/dev/null || return 1
+    docker volume create --label org.singnet.omega.channel-state=1 "${OMEGA_NAME}-state" >/dev/null || return 1
     if ! is_channel_state_volume; then
-        echo "Existing omega-state volume is not labeled as Omega channel state. Preserve or rename its contents before starting Omega." >&2
+        echo "Existing ${OMEGA_NAME}-state volume is not labeled as Omega channel state. Preserve or rename its contents before starting Omega." >&2
         return 1
     fi
 
     migrate_omegaclaw_memory || return 1
 
-    docker rm -f omega 2>/dev/null || true
+    docker rm -f "${OMEGA_NAME}" 2>/dev/null || true
 
     ltm_precheck || echo "WARNING: Memory profile check could not be completed." >&2
 
     docker_cmd=(
         docker run -d -it
-            --name omega
+            --name "${OMEGA_NAME}"
             --security-opt no-new-privileges:true
             --init
             --add-host=host.docker.internal:host-gateway
             --tmpfs /tmp:size=64m,mode=1777
             --tmpfs /var/tmp:size=64m,mode=1777
             --tmpfs /run:size=16m,mode=755
-            --volume omega-memory:/PeTTa/repos/Omega/memory
-            --volume omega-state:/var/lib/omega-state
+            --volume "${OMEGA_NAME}-memory":/PeTTa/repos/Omega/memory
+            --volume "${OMEGA_NAME}-state":/var/lib/omega-state
             ${log_config_volume[@]+"${log_config_volume[@]}"}
             ${memory_transfer_volume[@]+"${memory_transfer_volume[@]}"}
             -e "${api_token_var}"="${api_token}"
@@ -1355,24 +1362,28 @@ if sys.argv[1]:
 }
 
 stop() {
-    docker stop omega
+    docker stop "${OMEGA_NAME}"
 }
 
 is_channel_state_volume() {
     local label
-    label=$(docker volume inspect --format '{{with .Labels}}{{index . "org.singnet.omega.channel-state"}}{{end}}' omega-state) || return 1
+    label=$(docker volume inspect --format '{{with .Labels}}{{index . "org.singnet.omega.channel-state"}}{{end}}' "${OMEGA_NAME}-state") || return 1
     [[ "$label" == "1" ]]
 }
 
 clean() {
-    docker rm -f omega
-    docker volume rm omega-memory
+    docker rm -f "${OMEGA_NAME}"
+    docker volume rm "${OMEGA_NAME}-memory"
     if is_channel_state_volume; then
-        docker volume rm omega-state
+        docker volume rm "${OMEGA_NAME}-state"
     fi
 }
 
 set -euo pipefail
+if [[ ! "${OMEGA_NAME}" =~ ^[a-z0-9][a-z0-9_.-]*$ ]]; then
+    echo "OMEGA_NAME must be a Docker container name (lowercase letters, digits, _ . -): ${OMEGA_NAME}" >&2
+    exit 1
+fi
 options "$@"
 case "${command}" in
     start) start ;;
