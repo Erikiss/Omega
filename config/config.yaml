@@ -25,7 +25,7 @@ showStartupVersion: true
 # See https://docs.python.org/3/library/logging.config.html#configuration-file-format
 logConfigPath: ""
 # Path to the YAML file containing custom plugins. An empty value disables custom plugins.
-customPluginsConfigPath: ""
+customPluginsConfigPath: "./repos/Omega/config/plugins-custom.yaml"
 # Directory containing persistent memory files such as history.metta.
 memoryDirectory: "./repos/Omega/memory"
 
@@ -180,3 +180,15 @@ openClawEnabled: disabled
 # See plugins/openclaw/README.md.
 openClawURL: "http://172.17.0.1:18789"
 openClawAgent: "main"
+
+# TSC Synchron Chemnitz (Plugin plugins/tsc_synchron, Anleitung: plugins/tsc_synchron/README.md)
+# Telegram-Gruppe für den täglichen Tanzsport-Puls; leer = kein Versand. Nach /bind die Gruppen-ID eintragen.
+tscPulsChat: ""
+# an: shell, read-file und write-file werden entfernt (Pflicht, sobald der Bot in einer Vereinsgruppe ist)
+tscVereinsmodus: "an"
+# Terminänderungen per Telegram als Pull Request; braucht TSC_GITHUB_TOKEN beim Start
+tscWebsitePr: "an"
+# an: Vorschläge werden nach automatischen Prüfungen übernommen und sind nach wenigen Minuten live
+tscAutomatik: "an"
+# Telegram-Benutzer-IDs, die Änderungen anstoßen dürfen (durch Komma getrennt); leer = nur der Bot-Besitzer
+tscRedaktion: ""

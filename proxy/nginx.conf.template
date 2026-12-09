@@ -86,6 +86,21 @@ http {
             proxy_send_timeout 600s;
         }
 
+        # GitHub für das Plugin tsc_synchron (Website-Vorschläge als Pull Request): setzt den
+        # Schlüssel TSC_GITHUB_TOKEN ein, damit der Agentenprozess ihn nie sieht. Nur die
+        # vier Pfade, die das Plugin braucht, und nur das Website-Repo sind freigegeben.
+        location ~ ^/github/repos/Erikiss/Interface-TSC-Synchron/(contents/src/data/termine\.json|git/ref/heads/main|git/refs|pulls)$ {
+            limit_except GET POST PUT { deny all; }
+            rewrite ^/github/(.*)$ /$1 break;
+            proxy_pass https://api.github.com;
+            proxy_set_header Authorization "Bearer ${TSC_GITHUB_TOKEN}";
+            proxy_set_header Host api.github.com;
+            proxy_set_header Content-Type $content_type;
+            proxy_ssl_server_name on;
+            proxy_ssl_protocols TLSv1.2 TLSv1.3;
+            proxy_http_version 1.1;
+        }
+
         # OpenClaw Gateway: inject Bearer token, upstream is set at container
         # start via the openclaw_url= argument (see entrypoint.sh).
         location = /openclaw/v1/responses {
