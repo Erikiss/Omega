@@ -1,0 +1,5 @@
+# Eigene Plugins dieses Forks (geladen über customPluginsConfigPath in config.yaml)
+
+- name: tsc_synchron
+  loader: metta
+  location: "{REPO}/plugins/tsc_synchron"
