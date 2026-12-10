@@ -1,0 +1,26 @@
+# Kontaktformular der Vereinswebsite → Telegram-Gruppe des Vorstands (scripts/tsc-kontakt/kontakt.py)
+# Eingerichtet von scripts/tsc-server-einrichten.sh; Einstellungen in /etc/tsc-kontakt.env
+[Unit]
+Description=TSC Synchron Kontaktformular
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/tsc-kontakt.env
+ExecStart=/usr/bin/python3 /opt/tsc-kontakt/kontakt.py
+Restart=always
+RestartSec=5
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target
