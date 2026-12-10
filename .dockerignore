@@ -13,6 +13,9 @@
 *.pem
 *.key
 
+# Protokoll des Plugins plugins/protokoll aus einem Betrieb ohne Docker: gehört nicht ins Image
+memory/protokoll/
+
 # Python cache/artifacts
 __pycache__/
 *.py[cod]

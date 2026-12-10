@@ -3,6 +3,9 @@ memory/chroma_db/
 knowledge_db/
 chroma_db/
 
+# Protokoll des Plugins plugins/protokoll (fällt nur beim Betrieb ohne Docker im Arbeitsverzeichnis an)
+memory/protokoll/
+
 # pulled in repos
 repos/
 

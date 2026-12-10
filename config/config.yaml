@@ -192,3 +192,17 @@ tscWebsitePr: "an"
 tscAutomatik: "an"
 # Telegram-Benutzer-IDs, die Änderungen anstoßen dürfen (durch Komma getrennt); leer = nur der Bot-Besitzer
 tscRedaktion: ""
+
+# Protokoll (Plugin plugins/protokoll, Anleitung: plugins/protokoll/README.md)
+# an: Werkzeug notiz und die Regel dazu im Prompt
+protokollNotizen: "an"
+# an: Werkzeug protokoll-bericht (Tagesauswertung im Chat)
+protokollBericht: "an"
+# an: protokoll-bericht zeigt auch Nachrichtenanfänge und Notizen; aus lassen, sobald der Bot in einer Gruppe ist
+protokollDetails: "aus"
+# Zeichen je gespeicherter Nachricht und je Werkzeug-Argument; 0 = keine Texte, nur Namen und Zahlen
+protokollZeichen: 300
+# Tagesdateien, die älter sind, werden gelöscht; 0 = nie
+protokollTage: 90
+# Eigene Preise "modell=eingabe/ausgabe, …" in US-Dollar je Million Tokens; leer = Listenpreise der Claude-API
+protokollPreise: ""
