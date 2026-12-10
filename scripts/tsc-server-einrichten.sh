@@ -2,7 +2,7 @@
 # Richtet den Vereins-Bot des TSC Synchron Chemnitz auf einem frischen Ubuntu-Server ein
 # (z. B. Oracle Cloud Free Tier, Ampere/ARM, oder jeder andere Ubuntu-Server 22.04/24.04).
 #
-#   curl -fsSL https://raw.githubusercontent.com/Erikiss/Omega/main/scripts/tsc-server-einrichten.sh -o einrichten.sh
+#   curl -fsSL https://raw.githubusercontent.com/Erikiss/Omega-TSC-Synchron/main/scripts/tsc-server-einrichten.sh -o einrichten.sh
 #   sudo bash einrichten.sh
 #
 # Was das Skript tut:
@@ -21,7 +21,7 @@ set -euo pipefail
 
 NAME="${OMEGA_NAME:-omega-verein}"
 ZIEL="${OMEGA_ZIEL:-/opt/omega}"
-REPO=https://github.com/Erikiss/Omega.git
+REPO=https://github.com/Erikiss/Omega-TSC-Synchron.git
 IMAGE=omega-tsc
 
 if [[ "$(id -u)" -ne 0 ]]; then
