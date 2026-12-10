@@ -7,7 +7,7 @@ deshalb tut.
 
 Die Dateien liegen unter `<memoryDirectory>/protokoll/JJJJ-MM-TT.jsonl`, im Container also in
 `/PeTTa/repos/Omega/memory/protokoll/` und damit im Gedächtnis-Volume. Sie überstehen einen neuen Container und ein
-neues Image – anders als `docker logs`.
+neues Image – anders als `docker logs`. Ein Gedächtnis-Export (`/memory-export`) enthält sie nicht.
 
 ## Eine Zeile
 
@@ -76,7 +76,8 @@ dann in dasselbe Protokoll schreiben. Quellen:
 Im Chat: Das Werkzeug `protokoll-bericht` fasst einen Tag zusammen (`heute`, `gestern` oder `2026-12-10`), also
 etwa „Wofür hast du gestern Tokens gebraucht?“.
 
-Im Container, ohne den Agenten zu fragen:
+Im Container, ohne den Agenten zu fragen. `omega` ist der Name des Containers; der Vereins-Bot aus
+`scripts/tsc-server-einrichten.sh` heißt `omega-verein`:
 
 ```bash
 sudo docker exec omega python3 /PeTTa/repos/Omega/plugins/protokoll/protokoll.py tage
