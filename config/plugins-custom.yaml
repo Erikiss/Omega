@@ -3,3 +3,7 @@
 - name: tsc_synchron
   loader: metta
   location: "{REPO}/plugins/tsc_synchron"
+
+- name: protokoll
+  loader: metta
+  location: "{REPO}/plugins/protokoll"
