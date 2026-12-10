@@ -39,7 +39,7 @@
         (configure tscRedaktion "")
         (add-skill
             vereins-auskunft
-            "Öffentliche Auskunft des Tanzsportclubs Synchron Chemnitz von der Vereinswebsite. thema: training, termine, angebote, ort, kontakt, puls (Tanzsport-Puls des Tages), ergebnisse (Deutsche Meisterschaften, WDSF) oder alles."
+            "Öffentliche Auskunft des Tanzsportclubs Synchron Chemnitz von der Vereinswebsite. thema: training, termine, kalender (Links, um Termine in den eigenen Kalender zu übernehmen oder zu abonnieren), angebote, ort, kontakt, puls (Tanzsport-Puls des Tages), ergebnisse (Deutsche Meisterschaften, WDSF) oder alles."
             (thema))
         (add-prompt-extension tsc-synchron (py-call (tsc_synchron.prompt_text)))
         (if (py-call (tsc_synchron.vereinsmodus_aktiv (tscVereinsmodus)))

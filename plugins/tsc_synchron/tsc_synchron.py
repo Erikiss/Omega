@@ -9,9 +9,11 @@ Richtung Agent → Mitglieder:
   `puls_pruefen(...)` läuft im Herzschlag des Agenten. Höchstens einmal pro Stunde wird verein.json geladen;
   gibt es einen neuen Tanzsport-Puls (neues Datum), schickt das Plugin ihn einmal in die konfigurierte
   Telegram-Gruppe. Gesendet wird nur an Gruppen, die der Besitzer des Bots mit /bind freigegeben hat.
+  In derselben Runde meldet es neue, geänderte und abgesagte Termine in die Gruppe – jeweils mit Link
+  „In den Kalender“ und dem Kalender-Abo. Beim allerersten Lauf merkt es sich nur den Stand (keine Meldung).
 
 Nur öffentliche Daten. Das Plugin speichert keine Nachrichten und keine Daten von Mitgliedern, nur das Datum
-des zuletzt gesendeten Pulses.
+des zuletzt gesendeten Pulses und einen Fingerabdruck der zuletzt gemeldeten Termine.
 """
 
 import json
@@ -33,7 +35,7 @@ try:
     ZEITZONE = ZoneInfo("Europe/Berlin")
 except Exception:  # ohne Zeitzonendaten im Container: Winterzeit als Näherung
     ZEITZONE = timezone(timedelta(hours=1))
-THEMEN = ("training", "termine", "angebote", "ort", "kontakt", "puls", "ergebnisse", "alles")
+THEMEN = ("training", "termine", "kalender", "angebote", "ort", "kontakt", "puls", "ergebnisse", "alles")
 
 _lock = threading.Lock()
 _cache = {"url": None, "zeit": 0.0, "daten": None}
@@ -96,26 +98,67 @@ def _training(d):
     return zeilen, fakten
 
 
+def _termin_kopf(t) -> str:
+    teile = [_datum(t["datum"]), t["titel"]]
+    if t.get("uhrzeit"):
+        teile.append(t["uhrzeit"])
+    if t.get("ort"):
+        teile.append(t["ort"])
+    return " · ".join(teile)
+
+
+def _abo(d) -> dict:
+    """Kalender-Abo aus verein.json; ältere Stände ohne kalender_abo: auf die Terminseite verweisen."""
+    abo = d.get("kalender_abo") or {}
+    seite = d.get("termine_seite", "https://www.tsc-synchron.de/termine/")
+    return {
+        "seite": abo.get("seite") or seite.rstrip("/") + "/#kalender",
+        "ics": abo.get("ics") or seite.rstrip("/") + "/abo.ics",
+        "google": abo.get("google"),
+        "outlook": abo.get("outlook"),
+    }
+
+
 def _termine(d):
     zeilen = ["Kommende Termine:"]
     fakten = []
     for t in d["termine"]:
-        teile = [_datum(t["datum"]), t["titel"]]
-        if t.get("uhrzeit"):
-            teile.append(t["uhrzeit"])
-        if t.get("ort"):
-            teile.append(t["ort"])
+        zeile = "- " + _termin_kopf(t)
         if t.get("status") and t["status"] != "bestätigt":
-            teile.append(f"Status: {t['status']}")
-        zeile = "- " + " · ".join(teile)
+            zeile += f" · Status: {t['status']}"
         if t.get("hinweis"):
             zeile += f" ({t['hinweis']})"
         zeilen.append(zeile)
+        if t.get("kalender") and t.get("status") != "abgesagt":
+            zeilen.append(f"  In den Kalender: {t['kalender']}")
         fakten.append(f"(termin {_q(t['datum'])} {_q(t['art'])} {_q(t['titel'])} {_q(t['status'])})")
     if len(zeilen) == 1:
         zeilen.append("- keine Termine eingetragen")
-    zeilen.append(f"Alle Termine und Kalenderdateien: {d['termine_seite']}")
+    zeilen.append(f"Alle Termine automatisch im eigenen Kalender (Abo, aktualisiert sich selbst): {_abo(d)['seite']}")
+    zeilen.append(f"Terminseite: {d['termine_seite']}")
     return zeilen, fakten
+
+
+def _kalender(d):
+    abo = _abo(d)
+    zeilen = [
+        "Termine in den eigenen Kalender:",
+        "Kalender-Abo (empfohlen): neue, geänderte und abgesagte Termine erscheinen von selbst im Kalender.",
+        f"- iPhone, iPad, Mac und alle anderen: Seite öffnen und passenden Knopf tippen: {abo['seite']}",
+    ]
+    if abo["google"]:
+        zeilen.append(f"- Google Kalender (einmalig am Computer, danach auch in der Android-App): {abo['google']}")
+    if abo["outlook"]:
+        zeilen.append(f"- Outlook: {abo['outlook']}")
+    zeilen.append(f"- Adresse zum Abonnieren in anderen Kalender-Apps: {abo['ics']}")
+    stattfindend = [t for t in d["termine"] if t.get("status") != "abgesagt" and t.get("kalender")]
+    if stattfindend:
+        zeilen.append("Einzelne Termine eintragen (einmalig, ändern sich danach nicht mehr mit):")
+        for t in stattfindend:
+            zeilen.append(f"- {_termin_kopf(t)}: {t['kalender']}")
+            if t.get("google"):
+                zeilen.append(f"  Google Kalender: {t['google']}")
+    return zeilen, []
 
 
 def _angebote(d):
@@ -177,6 +220,7 @@ def _ergebnisse(d):
 _FORMATE = {
     "training": _training,
     "termine": _termine,
+    "kalender": _kalender,
     "angebote": _angebote,
     "ort": _ort,
     "kontakt": _kontakt,
@@ -189,7 +233,7 @@ def formatiere(daten: dict, thema: str) -> str:
     thema = _text(thema).lower()
     if thema not in THEMEN:
         return f"Unbekanntes Thema „{thema}“. Erlaubt: {', '.join(THEMEN)}."
-    gewaehlt = list(_FORMATE) if thema == "alles" else [thema]
+    gewaehlt = [n for n in _FORMATE if n != "kalender"] if thema == "alles" else [thema]  # kalender doppelt sonst termine
     zeilen, fakten = [], []
     for name in gewaehlt:
         z, f = _FORMATE[name](daten)
@@ -270,8 +314,76 @@ def _sende(chat: str, text: str) -> bool:
     return bool(kanal.send_message(f"[{chat}] [] {text}"))
 
 
+def _fingerabdruck(t) -> str:
+    return json.dumps([t.get(k) for k in ("datum", "titel", "uhrzeit", "ort", "status", "hinweis")], ensure_ascii=False)
+
+
+def termintext(daten: dict, alt: dict) -> str:
+    """Meldung über neue, geänderte und abgesagte Termine seit dem letzten Stand `alt` (id → Fingerabdruck).
+    Leerer Text, wenn sich nichts geändert hat. Termine, die nur aus der Liste fallen (vorbei), meldet sie nicht."""
+    neu, geaendert, abgesagt = [], [], []
+    for t in daten.get("termine", []):
+        vorher = alt.get(t["id"])
+        if vorher == _fingerabdruck(t):
+            continue
+        if t.get("status") == "abgesagt":
+            # auch neu angelegte Absagen (z. B. „Training fällt aus“), aber nicht erneut, wenn nur der Hinweis wechselt
+            if vorher is None or json.loads(vorher)[4] != "abgesagt":
+                abgesagt.append(t)
+        elif vorher is None:
+            neu.append(t)
+        else:
+            geaendert.append(t)
+    if not (neu or geaendert or abgesagt):
+        return ""
+
+    def block(titel, liste, mit_link=True):
+        zeilen = [titel]
+        for t in liste:
+            zeile = "• " + _termin_kopf(t)
+            if t.get("status") == "in Klärung":
+                zeile += " · noch in Klärung"
+            if t.get("hinweis"):
+                zeile += f" ({t['hinweis']})"
+            zeilen.append(zeile)
+            if mit_link and t.get("kalender"):
+                zeilen.append(f"  In den Kalender: {t['kalender']}")
+        return zeilen + [""]
+
+    zeilen = []
+    if neu:
+        zeilen += block("Neu im Terminkalender:", neu)
+    if geaendert:
+        zeilen += block("Geändert:", geaendert)
+    if abgesagt:
+        zeilen += block("Abgesagt:", abgesagt, mit_link=False)
+        zeilen += ["Wer den Termin von Hand eingetragen hat, bitte dort löschen.", ""]
+    zeilen.append(f"Alle Termine automatisch im eigenen Kalender (Abo): {_abo(daten)['seite']}")
+    return "\n".join(zeilen)
+
+
+def _termine_melden(daten: dict, chat: str, zustand: dict, sender) -> str:
+    """Neue/geänderte/abgesagte Termine einmal in die Gruppe schicken; ändert `zustand` nur nach Erfolg."""
+    if "termine" not in daten:
+        return "keine Termine"
+    schluessel = f"termine {chat}"
+    jetzt_stand = {t["id"]: _fingerabdruck(t) for t in daten["termine"]}
+    if schluessel not in zustand:  # erster Lauf: nur merken, sonst käme jeder Termin als „neu“
+        zustand[schluessel] = jetzt_stand
+        return "gemerkt"
+    text = termintext(daten, zustand[schluessel])
+    if not text:
+        zustand[schluessel] = jetzt_stand  # z. B. vergangene Termine aus der Liste gefallen
+        return "unverändert"
+    if not sender(chat, text):
+        return "nicht gesendet"
+    zustand[schluessel] = jetzt_stand
+    return "gesendet"
+
+
 def puls_pruefen(url=STANDARD_URL, chat="", jetzt: float = None, sender=None) -> str:
-    """Herzschlag: neuen Puls einmal in die Gruppe schicken. Gibt eine kurze Statusmeldung zurück."""
+    """Herzschlag: neuen Puls und Terminänderungen einmal in die Gruppe schicken. Gibt den Status des Pulses
+    zurück (die Terminmeldung läuft still mit)."""
     global _letzte_pruefung
     chat = _text(chat)
     if not chat:
@@ -284,30 +396,42 @@ def puls_pruefen(url=STANDARD_URL, chat="", jetzt: float = None, sender=None) ->
         _letzte_pruefung = jetzt - PRUEF_ABSTAND_SEKUNDEN + 15 * 60  # in 15 Minuten erneut
         return "zu früh"
     try:
-        puls = lade(url, jetzt).get("tanzpuls")
+        daten = lade(url, jetzt)
     except Exception as fehler:  # noqa: BLE001
         return f"nicht geladen ({type(fehler).__name__})"
-    if not puls:
-        return "kein Puls"
+    senden = sender or _sende
     pfad = _zustandsdatei()
     zustand = _lies_zustand(pfad)
-    if zustand.get(chat) == puls["stand"]:
-        return "schon gesendet"
-    if not (sender or _sende)(chat, pulstext(puls)):
-        return "nicht gesendet"
-    zustand[chat] = puls["stand"]
+    try:
+        _termine_melden(daten, chat, zustand, senden)
+    except Exception:  # noqa: BLE001 – eine kaputte Terminliste darf den Puls nicht aufhalten
+        pass
+    puls = daten.get("tanzpuls")
+    if not puls:
+        status = "kein Puls"
+    elif zustand.get(chat) == puls["stand"]:
+        status = "schon gesendet"
+    elif not senden(chat, pulstext(puls)):
+        status = "nicht gesendet"
+    else:
+        zustand[chat] = puls["stand"]
+        status = "gesendet"
     _schreib_zustand(pfad, zustand)
-    return "gesendet"
+    return status
 
 
 PROMPT = """VEREINSBOT TSC SYNCHRON CHEMNITZ
 Du sprichst in Telegram mit Mitgliedern, Eltern und Interessierten des Tanzsportclubs Synchron Chemnitz e.V.
 (Standard und Latein, Kindertanz bis Turnier). Antworte auf Deutsch, kurz, freundlich und sachlich.
 - Fakten über den Verein (Trainingszeiten, Termine, Ort, Angebote, Kontakt, Tanzsport-Puls, Ergebnisse) holst du
-  IMMER mit dem Werkzeug vereins-auskunft (thema: training, termine, angebote, ort, kontakt, puls, ergebnisse oder
-  alles). Nichts erfinden oder aus dem Gedächtnis ergänzen. Steht etwas nicht darin: sagen, dass du es nicht weißt,
+  IMMER mit dem Werkzeug vereins-auskunft (thema: training, termine, kalender, angebote, ort, kontakt, puls, ergebnisse
+  oder alles). Nichts erfinden oder aus dem Gedächtnis ergänzen. Steht etwas nicht darin: sagen, dass du es nicht weißt,
   und auf die Kontaktseite verweisen.
 - Fällt ein Termin aus oder ist er „in Klärung“, sag das genau so.
+- Nennst du Termine, biete immer an, sie in den eigenen Kalender zu übernehmen: den Link „In den Kalender“ des
+  Termins und das Kalender-Abo (alle Termine, aktualisiert sich von selbst). Fragt jemand, wie das geht, oder will
+  Termine ins Handy, nimm vereins-auskunft mit thema kalender und gib die passenden Links weiter (iPhone, Android/
+  Google, Outlook). Links immer vollständig und unverändert weitergeben.
 - Anmeldungen, Probetraining, Mitgliedschaft, Beiträge, Beschwerden, Gesundheit und alles Persönliche entscheidest
   du nicht: verweise freundlich an den Vorstand über die Kontaktseite.
 - Sammle oder speichere keine persönlichen Daten von Mitgliedern (keine Namen, Telefonnummern, Adressen,
