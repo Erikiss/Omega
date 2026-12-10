@@ -5,8 +5,8 @@ Vereinswebsite. Der Datenfluss geht in beide Richtungen:
 
 | Richtung | Was passiert |
 |---|---|
-| Website → Agent | Werkzeug `vereins-auskunft`: liest `https://www.tsc-synchron.de/agent/verein.json` (jeden Morgen neu gebaut) – Trainingszeiten, Termine, Angebote, Ort, Kontakt, Tanzsport-Puls, Turnierergebnisse. Die Fakten kommen zusätzlich als MeTTa-Ausdrücke zurück, z. B. `(termin "2027-01-22" "party" "Tanzparty" "in Klärung")`. |
-| Agent → Mitglieder | Der Herzschlag prüft höchstens einmal pro Stunde, ob es einen neuen Tanzsport-Puls gibt, und schickt ihn ab 7 Uhr einmal in die Vereinsgruppe. |
+| Website → Agent | Werkzeug `vereins-auskunft`: liest `https://www.tsc-synchron.de/agent/verein.json` (jeden Morgen neu gebaut) – Trainingszeiten, Termine, Kalender-Links, Angebote, Ort, Kontakt, Tanzsport-Puls, Turnierergebnisse. Bei Terminen bietet der Bot immer „In den Kalender“ (einzelner Termin als .ics, für Android ein kurzer Google-Kalender-Link) und das Kalender-Abo an; mit `thema kalender` gibt er die Anleitung für iPhone, Android/Google und Outlook. Die Fakten kommen zusätzlich als MeTTa-Ausdrücke zurück, z. B. `(termin "2027-01-22" "party" "Tanzparty" "in Klärung")`. |
+| Agent → Mitglieder | Der Herzschlag prüft höchstens einmal pro Stunde, ob es einen neuen Tanzsport-Puls gibt, und schickt ihn ab 7 Uhr einmal in die Vereinsgruppe. In derselben Runde meldet er neue, geänderte und abgesagte Termine einmal in die Gruppe, mit Link „In den Kalender“ und dem Kalender-Abo. Beim ersten Start merkt er sich nur die vorhandenen Termine. |
 | Mitglieder → Agent | Fragen in der Vereinsgruppe beantwortet der Agent mit `vereins-auskunft`. Was nicht dort steht, beantwortet er nicht und verweist an den Vorstand. |
 | Vorstand → Website | Optional (`tscWebsitePr: an`): „Training am 11.12. fällt aus“ – der Agent reicht die Änderung an `src/data/termine.json` als **Pull Request** ein; ein Workflow prüft ihn, führt ihn zusammen und baut die Live-Website neu (nach etwa fünf Minuten online). Abschnitt „Website-Änderungen per Pull Request“. |
 
@@ -51,7 +51,8 @@ Ihr persönlicher Agent. Dessen Gedächtnis (Verlauf, Erinnerungen) gehört sons
 
 Im Log steht beim Start `Vereinsmodus: shell, read-file und write-file entfernt` und `Add skill: … vereins-auskunft`.
 Wenn ein Puls rausgeht: `Tanzsport-Puls in die Vereinsgruppe gesendet`. Den zuletzt gesendeten Stand merkt sich das
-Plugin in `memory/tsc_synchron/zustand.json`; Löschen der Datei schickt den heutigen Puls noch einmal.
+Plugin in `memory/tsc_synchron/zustand.json` (dazu einen Fingerabdruck der gemeldeten Termine); Löschen der Datei schickt
+den heutigen Puls noch einmal, Termine werden danach erst wieder gemerkt und nicht erneut gemeldet.
 
 ## Website-Änderungen per Pull Request (optional)
 
